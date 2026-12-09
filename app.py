@@ -2,1228 +2,436 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import plotly.express as px
-import plotly.graph_objects as go
-from io import BytesIO
+from datetime import datetime
 
-# ============================================================
-# PAGE CONFIG
-# ============================================================
-
+# ==========================================
+# 1. PAGE CONFIG
+# ==========================================
 st.set_page_config(
-    page_title="A Marketing | AI Marketing Analyst",
-    page_icon="💙",
+    page_title="AI Marketing Analyst",
+    page_icon="🩵",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# ============================================================
-# CUSTOM CSS
-# ============================================================
+CHART_COLORS = ["#000000", "#F472B6", "#60A5FA", "#F9A8D4", "#93C5FD"]
 
+# ==========================================
+# 2. CUSTOM THEME CSS (DARK MARKETING PATTERN + WHITE TABS + WHITE BRAND TEXT)
+# ==========================================
 st.markdown("""
-<style>
+    <style>
+    /* 1. Main Dark Background with Marketing Icons SVG Pattern */
+    html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {
+        background-color: #111827 !important;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cg fill='none' stroke='%2393C5FD' stroke-width='1.5' opacity='0.14'%3E%3Crect x='20' y='35' width='8' height='25' rx='1'/%3E%3Crect x='33' y='25' width='8' height='35' rx='1'/%3E%3Crect x='46' y='15' width='8' height='45' rx='1'/%3E%3Ccircle cx='130' cy='40' r='18'/%3E%3Ccircle cx='130' cy='40' r='10'/%3E%3Ccircle cx='130' cy='40' r='3' fill='%23F9A8D4'/%3E%3Cpath d='M25 145 L45 125 L60 135 L85 110'/%3E%3Cpath d='M75 110 H85 V120'/%3E%3Cpath d='M120 115 L155 115 L143 135 V150 L132 145 V135 Z'/%3E%3C/g%3E%3C/svg%3E") !important;
+        background-repeat: repeat !important;
+        color: #000000 !important;
+    }
 
-html, body, [class*="css"] {
-    font-family: Arial, sans-serif;
-}
+    /* Top Header Bar */
+    header[data-testid="stHeader"] {
+        background-color: transparent !important;
+    }
+    header[data-testid="stHeader"] * {
+        color: #FFFFFF !important;
+    }
 
-.stApp {
-    background: linear-gradient(
-        135deg,
-        #dff6ff 0%,
-        #fce4ec 50%,
-        #ffffff 100%
-    );
-}
+    /* 2. Sidebar - Light Blue body with Black text */
+    section[data-testid="stSidebar"],
+    section[data-testid="stSidebar"] > div {
+        background-color: #E0F2FE !important;
+    }
+    section[data-testid="stSidebar"] p,
+    section[data-testid="stSidebar"] span,
+    section[data-testid="stSidebar"] label,
+    section[data-testid="stSidebar"] h1,
+    section[data-testid="stSidebar"] h2,
+    section[data-testid="stSidebar"] h3,
+    section[data-testid="stSidebar"] small {
+        color: #000000 !important;
+        font-weight: 500 !important;
+    }
 
-/* Main header */
-.main-header {
-    background: linear-gradient(
-        135deg,
-        #bdefff,
-        #ffd6e7
-    );
-    padding: 28px;
-    border-radius: 22px;
-    margin-bottom: 25px;
-    box-shadow: 0px 8px 25px rgba(0,0,0,0.10);
-}
+    /* FIXED: Sidebar Dark Brand Box - Crisp White Text */
+    .sidebar-brand {
+        background-color: #1F2937 !important;
+        padding: 18px 16px !important;
+        border-radius: 10px !important;
+        margin-bottom: 18px !important;
+        border-left: 4px solid #93C5FD !important;
+    }
+    section[data-testid="stSidebar"] .sidebar-brand h2,
+    section[data-testid="stSidebar"] .sidebar-brand h2 span {
+        color: #FFFFFF !important;
+        margin: 0 !important;
+        font-size: 20px !important;
+        font-weight: 700 !important;
+    }
+    section[data-testid="stSidebar"] .sidebar-brand p {
+        color: #E2E8F0 !important;
+        margin: 4px 0 0 0 !important;
+        font-size: 12px !important;
+    }
 
-.main-title {
-    color: #000000;
-    font-size: 42px;
-    font-weight: 800;
-    margin: 0;
-}
+    /* Sidebar File Uploader */
+    section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] {
+        background-color: #FFF1F2 !important;
+        border: 2px dashed #F9A8D4 !important;
+        border-radius: 10px !important;
+        color: #000000 !important;
+    }
+    section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] button {
+        background-color: #F9A8D4 !important;
+        color: #000000 !important;
+        border: none !important;
+        font-weight: 600 !important;
+    }
 
-.sub-title {
-    color: #222222;
-    font-size: 17px;
-    margin-top: 8px;
-}
+    /* Sidebar Inputs & Multiselect */
+    section[data-testid="stSidebar"] input {
+        color: #000000 !important;
+        background-color: #FFFFFF !important;
+        border-radius: 6px !important;
+    }
+    section[data-testid="stSidebar"] [data-baseweb="select"] > div {
+        background-color: #FFFFFF !important;
+        border: 1px solid #93C5FD !important;
+    }
+    section[data-testid="stSidebar"] [data-baseweb="tag"] {
+        background-color: #93C5FD !important;
+        color: #000000 !important;
+        font-weight: 600 !important;
+    }
+    section[data-testid="stSidebar"] [data-baseweb="tag"]:nth-child(even) {
+        background-color: #F9A8D4 !important;
+    }
 
-/* Cards */
-.metric-card {
-    background: white;
-    padding: 20px;
-    border-radius: 18px;
-    border: 1px solid #eeeeee;
-    box-shadow: 0px 5px 18px rgba(0,0,0,0.08);
-    text-align: center;
-}
+    /* 3. Hero Banner - White Card with Marketing SVG & Black Text */
+    .hero-banner {
+        background: linear-gradient(90deg, #FFFFFF 0%, #FFFFFF 65%, #E0F2FE 100%);
+        padding: 20px 26px;
+        border-radius: 14px;
+        margin-bottom: 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+    }
+    .hero-text h1 {
+        color: #000000 !important;
+        margin: 0;
+        font-size: 30px;
+        font-weight: 800;
+    }
+    .hero-text p {
+        color: #000000 !important;
+        margin: 6px 0 12px 0;
+        font-size: 14px;
+        font-weight: 500;
+    }
+    .health-pill {
+        display: inline-block;
+        background-color: #FBCFE8;
+        color: #000000 !important;
+        padding: 5px 14px;
+        border-radius: 20px;
+        font-size: 13px;
+        font-weight: 600;
+    }
 
-.metric-title {
-    font-size: 14px;
-    color: #555555;
-    font-weight: 600;
-}
+    /* 4. KPI Metric Cards - White with Full Black Text */
+    [data-testid="stMetric"] {
+        background-color: #FFFFFF !important;
+        border-radius: 12px !important;
+        padding: 16px 18px !important;
+        border-left: 6px solid #93C5FD !important;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2) !important;
+    }
+    div[data-testid="column"]:nth-child(even) [data-testid="stMetric"] {
+        border-left: 6px solid #F9A8D4 !important;
+    }
+    [data-testid="stMetricLabel"] p {
+        color: #000000 !important;
+        font-weight: 600 !important;
+        font-size: 14px !important;
+    }
+    [data-testid="stMetricValue"] div {
+        color: #000000 !important;
+        font-weight: 800 !important;
+        font-size: 26px !important;
+    }
 
-.metric-value {
-    font-size: 28px;
-    font-weight: 800;
-    color: #000000;
-    margin-top: 6px;
-}
+    /* 5. ALL 3 TABS PERMANENTLY WHITE (NO RED, NO BLACK) */
+    [data-testid="stTabs"] [data-baseweb="tab-list"] {
+        gap: 10px !important;
+        background-color: transparent !important;
+        border-bottom: none !important;
+    }
 
-/* Sections */
-.section-box {
-    background: rgba(255,255,255,0.92);
-    padding: 22px;
-    border-radius: 20px;
-    margin-top: 18px;
-    margin-bottom: 18px;
-    box-shadow: 0px 5px 20px rgba(0,0,0,0.07);
-}
+    [data-testid="stTabs"] button[data-baseweb="tab"],
+    [data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="false"],
+    [data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="true"],
+    [data-testid="stTabs"] button[data-baseweb="tab"]:hover,
+    [data-testid="stTabs"] button[data-baseweb="tab"]:focus {
+        background-color: #FFFFFF !important;
+        color: #000000 !important;
+        border: 2px solid #FFFFFF !important;
+        border-radius: 10px 10px 0 0 !important;
+        padding: 10px 22px !important;
+        opacity: 1 !important;
+        box-shadow: none !important;
+    }
 
-.section-title {
-    color: #000000;
-    font-size: 23px;
-    font-weight: 800;
-    margin-bottom: 12px;
-}
+    /* Force text inside all 3 tabs to stay Black (No red text on click/hover) */
+    [data-testid="stTabs"] button[data-baseweb="tab"] *,
+    [data-testid="stTabs"] button[data-baseweb="tab"]:hover *,
+    [data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="true"] * {
+        color: #000000 !important;
+        font-weight: 700 !important;
+    }
 
-/* Buttons */
-.stButton > button {
-    background: linear-gradient(
-        90deg,
-        #9ee8ff,
-        #ffc1d9
-    );
-    color: #000000;
-    font-weight: 700;
-    border: none;
-    border-radius: 12px;
-    padding: 10px 20px;
-}
-
-.stDownloadButton > button {
-    background: linear-gradient(
-        90deg,
-        #bdefff,
-        #ffd6e7
-    );
-    color: #000000;
-    font-weight: 700;
-    border: none;
-    border-radius: 12px;
-}
-
-/* Upload box */
-[data-testid="stFileUploader"] {
-    background: white;
-    border-radius: 18px;
-    padding: 15px;
-}
-
-/* Dataframe */
-[data-testid="stDataFrame"] {
-    background: white;
-    border-radius: 15px;
-}
-
-/* Sidebar */
-section[data-testid="stSidebar"] {
-    background: linear-gradient(
-        180deg,
-        #dff6ff,
-        #ffe6ef
-    );
-}
-
-</style>
+    /* Hide Streamlit's default red underline bar */
+    [data-testid="stTabs"] [data-baseweb="tab-highlight"] {
+        background-color: #93C5FD !important;
+    }
+    [data-testid="stTabs"] [data-baseweb="tab-border"] {
+        display: none !important;
+    }
+    </style>
 """, unsafe_allow_html=True)
 
+# ==========================================
+# 3. DATA ENGINE & AUTOMATED CLEANING
+# ==========================================
+@st.cache_data
+def load_sample_data():
+    np.random.seed(42)
+    dates = pd.date_range(end=datetime.today().date(), periods=60)
+    channels = ["Google Ads", "Meta Ads", "LinkedIn", "Email", "Organic"]
+    rows = []
+    for d in dates:
+        for ch in channels:
+            spend = np.random.uniform(500, 5000) if ch != "Organic" else np.random.uniform(50, 300)
+            conversions = int(np.random.uniform(10, 120))
+            revenue = spend * np.random.uniform(1.5, 5.5)
+            rows.append({
+                "Date": d,
+                "Channel": ch,
+                "Spend": round(spend, 2),
+                "Revenue": round(revenue, 2),
+                "Conversions": conversions
+            })
+    return pd.DataFrame(rows)
 
-# ============================================================
-# HEADER
-# ============================================================
-
-st.markdown("""
-<div class="main-header">
-    <div class="main-title">💙 A Marketing</div>
-    <div class="sub-title">
-        AI Marketing Analyst — Upload your marketing data and
-        automatically clean, analyze and understand your campaign performance.
-    </div>
-</div>
-""", unsafe_allow_html=True)
-
-
-# ============================================================
-# HELPER FUNCTIONS
-# ============================================================
-
-def normalize_column_name(col):
-    """Make column names clean and consistent."""
-    col = str(col).strip()
-    col = col.lower()
-    col = col.replace("-", "_")
-    col = col.replace("/", "_")
-    col = col.replace(" ", "_")
-    col = "".join(c for c in col if c.isalnum() or c == "_")
-    return col
-
-
-def clean_dataframe(df):
-
+def clean_and_validate_data(df: pd.DataFrame):
+    initial_rows = len(df)
     df = df.copy()
+    df.columns = [c.strip() for c in df.columns]
+    required_cols = {"Date", "Channel", "Spend", "Revenue", "Conversions"}
+    if not required_cols.issubset(set(df.columns)):
+        return None, f"Missing required columns: {required_cols - set(df.columns)}"
 
-    # Remove completely empty rows/columns
-    df = df.dropna(axis=0, how="all")
-    df = df.dropna(axis=1, how="all")
+    df["Date"] = pd.to_datetime(df["Date"], errors="coerce").dt.normalize()
+    df.dropna(subset=["Date", "Channel"], inplace=True)
+    df.drop_duplicates(inplace=True)
 
-    # Clean column names
-    original_columns = list(df.columns)
+    for col in ["Spend", "Revenue", "Conversions"]:
+        df[col] = df[col].astype(str).str.replace(r"[^0-9.\-]", "", regex=True)
+        df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0).clip(lower=0)
 
-    new_columns = []
-    for c in df.columns:
-        new_columns.append(normalize_column_name(c))
+    health_score = round((len(df) / initial_rows) * 100, 1) if initial_rows > 0 else 100.0
+    return df, {"initial": initial_rows, "cleaned": len(df), "health": health_score}
 
-    df.columns = new_columns
-
-    # Remove duplicate columns
-    df = df.loc[:, ~df.columns.duplicated()]
-
-    # Strip strings
-    for col in df.columns:
-        if df[col].dtype == "object":
-            df[col] = df[col].astype(str).str.strip()
-
-    # Convert common numeric columns
-    numeric_keywords = [
-        "revenue", "sales", "income", "amount", "cost",
-        "spend", "budget", "profit", "click", "impression",
-        "conversion", "conversions", "leads", "orders",
-        "customers", "reach", "views", "ctr", "roi"
-    ]
-
-    for col in df.columns:
-        col_lower = col.lower()
-
-        if any(k in col_lower for k in numeric_keywords):
-            if df[col].dtype == "object":
-
-                cleaned = (
-                    df[col]
-                    .astype(str)
-                    .str.replace(",", "", regex=False)
-                    .str.replace("$", "", regex=False)
-                    .str.replace("₹", "", regex=False)
-                    .str.replace("%", "", regex=False)
-                    .str.strip()
-                )
-
-                numeric_version = pd.to_numeric(
-                    cleaned,
-                    errors="coerce"
-                )
-
-                valid_ratio = numeric_version.notna().mean()
-
-                if valid_ratio >= 0.50:
-                    df[col] = numeric_version
-
-    # Try converting date-like columns
-    date_keywords = [
-        "date", "day", "month", "year",
-        "time", "timestamp", "created", "start", "end"
-    ]
-
-    for col in df.columns:
-        col_lower = col.lower()
-
-        if any(k in col_lower for k in date_keywords):
-
-            converted = pd.to_datetime(
-                df[col],
-                errors="coerce"
-            )
-
-            if converted.notna().mean() >= 0.50:
-                df[col] = converted
-
-    # Fill numeric missing values with median
-    for col in df.select_dtypes(include=np.number).columns:
-
-        if df[col].isna().any():
-            median_value = df[col].median()
-
-            if pd.notna(median_value):
-                df[col] = df[col].fillna(median_value)
-            else:
-                df[col] = df[col].fillna(0)
-
-    # Fill text missing values
-    for col in df.select_dtypes(include="object").columns:
-        df[col] = df[col].replace(
-            ["nan", "None", "none", ""],
-            np.nan
-        )
-
-        df[col] = df[col].fillna("Unknown")
-
-    # Remove duplicate rows
-    df = df.drop_duplicates()
-
-    return df
-
-
-def find_column(df, keywords):
-
-    columns = list(df.columns)
-
-    # Exact keyword match
-    for keyword in keywords:
-        for col in columns:
-            if col.lower() == keyword.lower():
-                return col
-
-    # Partial match
-    for keyword in keywords:
-        for col in columns:
-            if keyword.lower() in col.lower():
-                return col
-
-    return None
-
-
-def money(value):
-
-    try:
-        return f"₹{value:,.2f}"
-    except:
-        return str(value)
-
-
-def number(value):
-
-    try:
-        return f"{value:,.0f}"
-    except:
-        return str(value)
-
-
-def percentage(value):
-
-    try:
-        return f"{value:.2f}%"
-    except:
-        return str(value)
-
-
-# ============================================================
-# SIDEBAR
-# ============================================================
-
+# ==========================================
+# 4. SIDEBAR CONTROLS
+# ==========================================
 with st.sidebar:
-
-    st.markdown("## 💙 A Marketing")
-
     st.markdown("""
-    **AI Marketing Analyst**
-
-    Upload your unclean marketing CSV.
-
-    The system automatically:
-
-    ✓ Cleans the data
-    ✓ Detects important columns
-    ✓ Analyzes revenue
-    ✓ Analyzes channels
-    ✓ Analyzes conversions
-    ✓ Finds trends
-    ✓ Creates charts
-    ✓ Generates insights
-    """)
-
-    st.divider()
-
-    st.markdown("### 📂 Upload Data")
-
-    uploaded_file = st.file_uploader(
-        "Upload Marketing CSV",
-        type=["csv"]
-    )
-
-
-# ============================================================
-# NO FILE
-# ============================================================
-
-if uploaded_file is None:
-
-    st.markdown("""
-    <div class="section-box">
-
-    <div class="section-title">
-    🚀 Welcome to A Marketing
-    </div>
-
-    <p style="font-size:17px;">
-    Upload your marketing CSV from the left sidebar.
-    You do NOT need to manually clean the data first.
-    </p>
-
-    <p>
-    The bot will automatically process your uploaded file
-    and create a marketing performance dashboard.
-    </p>
-
-    </div>
+        <div class="sidebar-brand">
+            <h2>🩵 AI Marketing Analyst</h2>
+            <p>Enterprise Analytics Platform</p>
+        </div>
     """, unsafe_allow_html=True)
 
+    data_mode = st.radio(
+        "Select Data Source",
+        ["Upload My CSV", "Try Demo Data"],
+        index=1
+    )
+
+    raw_df = None
+    if data_mode == "Upload My CSV":
+        uploaded_file = st.file_uploader("Upload Campaign CSV", type=["csv"])
+        if uploaded_file is not None:
+            raw_df = pd.read_csv(uploaded_file)
+    else:
+        raw_df = load_sample_data()
+
+# ==========================================
+# 5. INLINE SVG MARKETING ILLUSTRATION FOR HERO BANNER
+# ==========================================
+HERO_SVG = """
+<svg width="240" height="105" viewBox="0 0 260 115" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="195" cy="55" r="45" fill="#FCE7F3" opacity="0.8"/>
+  <circle cx="115" cy="65" r="35" fill="#E0F2FE" opacity="0.9"/>
+  <rect x="95" y="25" width="90" height="65" rx="8" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+  <rect x="108" y="62" width="12" height="18" rx="2" fill="#93C5FD"/>
+  <rect x="126" y="50" width="12" height="30" rx="2" fill="#F9A8D4"/>
+  <rect x="144" y="40" width="12" height="40" rx="2" fill="#60A5FA"/>
+  <rect x="162" y="32" width="12" height="48" rx="2" fill="#F472B6"/>
+  <path d="M105 55 L130 42 L150 48 L178 24" stroke="#000000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M170 24 H178 V32" stroke="#000000" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M40 55 L75 38 V78 L40 65 Z" fill="#F9A8D4" stroke="#000000" stroke-width="2" stroke-linejoin="round"/>
+  <rect x="30" y="54" width="12" height="12" rx="3" fill="#93C5FD" stroke="#000000" stroke-width="2"/>
+  <path d="M45 65 L52 84 H60 L54 66" fill="#FFFFFF" stroke="#000000" stroke-width="2" stroke-linejoin="round"/>
+  <circle cx="215" cy="45" r="22" fill="#FFFFFF" stroke="#000000" stroke-width="2"/>
+  <circle cx="215" cy="45" r="14" fill="#F9A8D4"/>
+  <circle cx="215" cy="45" r="6" fill="#000000"/>
+  <path d="M215 45 L238 22" stroke="#000000" stroke-width="2.5" stroke-linecap="round"/>
+  <circle cx="82" cy="24" r="3" fill="#F472B6"/>
+  <circle cx="242" cy="78" r="3.5" fill="#60A5FA"/>
+</svg>
+"""
+
+# ==========================================
+# 6. MAIN DASHBOARD
+# ==========================================
+if raw_df is None:
+    st.markdown(f"""
+        <div class="hero-banner">
+            <div class="hero-text">
+                <h1>🩵 AI Marketing Analyst</h1>
+                <p>Enterprise Marketing Performance, ROAS, ROI & CPA Intelligence</p>
+                <span class="health-pill">Ready for CSV Upload</span>
+            </div>
+            <div>{HERO_SVG}</div>
+        </div>
+    """, unsafe_allow_html=True)
+    st.markdown("""
+        <div class="info-box">
+            👈 இடதுபக்க சைட்பாரில் உங்க <b>Campaign CSV</b> ஃபைலை அப்லோட் பண்ணுங்க, அல்லது டெஸ்ட் பண்ணிப் பார்க்க <b>'Try Demo Data'</b> செலக்ட் பண்ணுங்க.<br><br>
+            <b>தேவையான CSV Columns:</b> <code>Date</code>, <code>Channel</code>, <code>Spend</code>, <code>Revenue</code>, <code>Conversions</code>
+        </div>
+    """, unsafe_allow_html=True)
     st.stop()
 
+df, status = clean_and_validate_data(raw_df)
+if df is None:
+    st.error(status)
+    st.stop()
 
-# ============================================================
-# LOAD FILE
-# ============================================================
+with st.sidebar:
+    st.divider()
+    st.subheader("🎛️ Filters")
+    min_date, max_date = df["Date"].min().date(), df["Date"].max().date()
+    date_range = st.date_input("Date Range", value=(min_date, max_date), min_value=min_date, max_value=max_date)
 
-try:
+    all_channels = df["Channel"].unique().tolist()
+    selected_channels = st.multiselect("Channels", options=all_channels, default=all_channels)
 
-    df_original = pd.read_csv(uploaded_file)
-
-except Exception:
-
-    try:
-        uploaded_file.seek(0)
-        df_original = pd.read_csv(
-            uploaded_file,
-            encoding="latin1"
-        )
-
-    except Exception as e:
-
-        st.error(
-            "Unable to read this CSV file. "
-            "Please check that the file is a valid CSV."
-        )
-
-        st.exception(e)
-        st.stop()
-
-
-# ============================================================
-# AUTOMATIC CLEANING
-# ============================================================
-
-with st.spinner("🤖 A Marketing AI is cleaning and analyzing your data..."):
-
-    df = clean_dataframe(df_original)
-
-
-# ============================================================
-# DETECT COLUMNS
-# ============================================================
-
-channel_col = find_column(
-    df,
-    [
-        "channel",
-        "marketing_channel",
-        "media_channel",
-        "platform",
-        "source",
-        "medium"
-    ]
-)
-
-revenue_col = find_column(
-    df,
-    [
-        "revenue",
-        "sales",
-        "total_sales",
-        "income",
-        "amount",
-        "revenue_generated",
-        "sales_revenue"
-    ]
-)
-
-conversion_col = find_column(
-    df,
-    [
-        "conversion",
-        "conversions",
-        "converted",
-        "conversion_count",
-        "orders",
-        "purchases",
-        "leads"
-    ]
-)
-
-date_col = find_column(
-    df,
-    [
-        "date",
-        "campaign_date",
-        "start_date",
-        "day",
-        "timestamp",
-        "month"
-    ]
-)
-
-campaign_col = find_column(
-    df,
-    [
-        "campaign",
-        "campaign_name",
-        "campaign_id",
-        "campaign_title"
-    ]
-)
-
-cost_col = find_column(
-    df,
-    [
-        "cost",
-        "spend",
-        "ad_spend",
-        "marketing_spend",
-        "budget"
-    ])
-
-
-# ============================================================
-# SUCCESS MESSAGE
-# ============================================================
-
-st.success(
-    "✅ File uploaded successfully — A Marketing automatically cleaned the data."
-)
-
-
-# ============================================================
-# DETECTED DATA INFO
-# ============================================================
-
-st.markdown("""
-<div class="section-box">
-<div class="section-title">🔎 Automatically Detected Fields</div>
-</div>
-""", unsafe_allow_html=True)
-
-detect_col1, detect_col2, detect_col3, detect_col4 = st.columns(4)
-
-with detect_col1:
-    st.metric(
-        "Channel",
-        channel_col if channel_col else "Not detected"
-    )
-
-with detect_col2:
-    st.metric(
-        "Revenue",
-        revenue_col if revenue_col else "Not detected"
-    )
-
-with detect_col3:
-    st.metric(
-        "Conversion",
-        conversion_col if conversion_col else "Not detected"
-    )
-
-with detect_col4:
-    st.metric(
-        "Date",
-        date_col if date_col else "Not detected"
-    )
-
-
-# ============================================================
-# TOP METRICS
-# ============================================================
-
-total_rows = len(df)
-
-if revenue_col and pd.api.types.is_numeric_dtype(df[revenue_col]):
-    total_revenue = df[revenue_col].sum()
-    avg_revenue = df[revenue_col].mean()
+if len(date_range) == 2:
+    start_d, end_d = pd.to_datetime(date_range[0]), pd.to_datetime(date_range[1])
+    filtered_df = df[(df["Date"] >= start_d) & (df["Date"] <= end_d) & (df["Channel"].isin(selected_channels))]
 else:
-    total_revenue = 0
-    avg_revenue = 0
+    filtered_df = df[df["Channel"].isin(selected_channels)]
 
-if conversion_col and pd.api.types.is_numeric_dtype(df[conversion_col]):
-    total_conversions = df[conversion_col].sum()
-else:
-    total_conversions = 0
-
-if cost_col and pd.api.types.is_numeric_dtype(df[cost_col]):
-    total_cost = df[cost_col].sum()
-else:
-    total_cost = 0
-
-
-# ============================================================
-# DASHBOARD CARDS
-# ============================================================
-
-st.markdown("""
-<div class="section-box">
-<div class="section-title">📊 Marketing Overview</div>
-</div>
-""", unsafe_allow_html=True)
-
-c1, c2, c3, c4 = st.columns(4)
-
-with c1:
-    st.markdown(
-        f"""
-        <div class="metric-card">
-            <div class="metric-title">TOTAL ROWS</div>
-            <div class="metric-value">{number(total_rows)}</div>
+# Hero Banner with Live Health Score
+st.markdown(f"""
+    <div class="hero-banner">
+        <div class="hero-text">
+            <h1>🩵 AI Marketing Analyst</h1>
+            <p>Enterprise Marketing Performance, ROAS, ROI & CPA Intelligence</p>
+            <span class="health-pill">Data Health Score: {status['health']}% &nbsp;|&nbsp; Active Records: {len(filtered_df)}</span>
         </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-with c2:
-    st.markdown(
-        f"""
-        <div class="metric-card">
-            <div class="metric-title">TOTAL REVENUE</div>
-            <div class="metric-value">{money(total_revenue)}</div>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-with c3:
-    st.markdown(
-        f"""
-        <div class="metric-card">
-            <div class="metric-title">CONVERSIONS</div>
-            <div class="metric-value">{number(total_conversions)}</div>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-with c4:
-    st.markdown(
-        f"""
-        <div class="metric-card">
-            <div class="metric-title">MARKETING COST</div>
-            <div class="metric-value">{money(total_cost)}</div>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-
-# ============================================================
-# CLEANED DATA
-# ============================================================
-
-st.markdown("""
-<div class="section-box">
-<div class="section-title">🧹 Cleaned Marketing Data</div>
-</div>
-""", unsafe_allow_html=True)
-
-st.dataframe(
-    df.head(100),
-    use_container_width=True
-)
-
-
-# ============================================================
-# DOWNLOAD CLEANED CSV
-# ============================================================
-
-cleaned_csv = df.to_csv(index=False).encode("utf-8")
-
-st.download_button(
-    label="⬇️ Download Cleaned CSV",
-    data=cleaned_csv,
-    file_name="A_Marketing_Cleaned_Data.csv",
-    mime="text/csv"
-)
-
-
-# ============================================================
-# CHANNEL ANALYSIS
-# ============================================================
-
-if channel_col:
-
-    st.markdown("""
-    <div class="section-box">
-    <div class="section-title">📱 Channel Performance Analysis</div>
+        <div>{HERO_SVG}</div>
     </div>
-    """, unsafe_allow_html=True)
-
-    channel_summary = df.groupby(
-        channel_col,
-        dropna=False
-    ).size().reset_index(name="records")
-
-    if revenue_col and pd.api.types.is_numeric_dtype(df[revenue_col]):
-
-        revenue_summary = df.groupby(
-            channel_col,
-            dropna=False
-        )[revenue_col].sum().reset_index()
-
-        revenue_summary = revenue_summary.sort_values(
-            revenue_col,
-            ascending=False
-        )
-
-        col_a, col_b = st.columns(2)
-
-        with col_a:
-
-            fig = px.bar(
-                revenue_summary,
-                x=channel_col,
-                y=revenue_col,
-                title="Revenue by Marketing Channel",
-                text_auto=".2s"
-            )
-
-            fig.update_layout(
-                plot_bgcolor="white",
-                paper_bgcolor="white"
-            )
-
-            st.plotly_chart(
-                fig,
-                use_container_width=True
-            )
-
-        with col_b:
-
-            fig2 = px.pie(
-                revenue_summary,
-                names=channel_col,
-                values=revenue_col,
-                title="Revenue Share by Channel"
-            )
-
-            fig2.update_layout(
-                plot_bgcolor="white",
-                paper_bgcolor="white"
-            )
-
-            st.plotly_chart(
-                fig2,
-                use_container_width=True
-            )
-
-        st.markdown("### Revenue by Channel")
-
-        display_revenue = revenue_summary.copy()
-        display_revenue["Revenue"] = display_revenue[
-            revenue_col
-        ].apply(money)
-
-        st.dataframe(
-            display_revenue[
-                [channel_col, "Revenue"]
-            ],
-            use_container_width=True,
-            hide_index=True
-        )
-
-    else:
-
-        fig = px.bar(
-            channel_summary,
-            x=channel_col,
-            y="records",
-            title="Records by Marketing Channel",
-            text_auto=True
-        )
-
-        st.plotly_chart(
-            fig,
-            use_container_width=True
-        )
-
-
-# ============================================================
-# CONVERSION ANALYSIS
-# ============================================================
-
-if conversion_col:
-
-    st.markdown("""
-    <div class="section-box">
-    <div class="section-title">🎯 Conversion Analysis</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    if pd.api.types.is_numeric_dtype(
-        df[conversion_col]
-    ):
-
-        total_conv = df[conversion_col].sum()
-
-        if channel_col:
-
-            conversion_summary = df.groupby(
-                channel_col
-            )[conversion_col].sum().reset_index()
-
-            conversion_summary = conversion_summary.sort_values(
-                conversion_col,
-                ascending=False
-            )
-
-            fig = px.bar(
-                conversion_summary,
-                x=channel_col,
-                y=conversion_col,
-                title="Conversions by Channel",
-                text_auto=".2s"
-            )
-
-            fig.update_layout(
-                plot_bgcolor="white",
-                paper_bgcolor="white"
-            )
-
-            st.plotly_chart(
-                fig,
-                use_container_width=True
-            )
-
-        else:
-
-            st.metric(
-                "Total Conversions",
-                number(total_conv)
-            )
-
-
-# ============================================================
-# TREND ANALYSIS
-# ============================================================
-
-if date_col:
-
-    st.markdown("""
-    <div class="section-box">
-    <div class="section-title">📈 Marketing Trend Analysis</div>
-    </div>
-    """, unsafe_allow_html=True)
-
-    try:
-
-        trend_df = df.copy()
-
-        trend_df[date_col] = pd.to_datetime(
-            trend_df[date_col],
-            errors="coerce"
-        )
-
-        trend_df = trend_df.dropna(
-            subset=[date_col]
-        )
-
-        if len(trend_df) > 0:
-
-            trend_df["Trend_Date"] = trend_df[
-                date_col
-            ].dt.date
-
-            if revenue_col and pd.api.types.is_numeric_dtype(
-                trend_df[revenue_col]
-            ):
-
-                trend_revenue = trend_df.groupby(
-                    "Trend_Date"
-                )[revenue_col].sum().reset_index()
-
-                fig = px.line(
-                    trend_revenue,
-                    x="Trend_Date",
-                    y=revenue_col,
-                    markers=True,
-                    title="Revenue Trend Over Time"
-                )
-
-                fig.update_layout(
-                    plot_bgcolor="white",
-                    paper_bgcolor="white"
-                )
-
-                st.plotly_chart(
-                    fig,
-                    use_container_width=True
-                )
-
-            if conversion_col and pd.api.types.is_numeric_dtype(
-                trend_df[conversion_col]
-            ):
-
-                trend_conversion = trend_df.groupby(
-                    "Trend_Date"
-                )[conversion_col].sum().reset_index()
-
-                fig2 = px.line(
-                    trend_conversion,
-                    x="Trend_Date",
-                    y=conversion_col,
-                    markers=True,
-                    title="Conversion Trend Over Time"
-                )
-
-                fig2.update_layout(
-                    plot_bgcolor="white",
-                    paper_bgcolor="white"
-                )
-
-                st.plotly_chart(
-                    fig2,
-                    use_container_width=True
-                )
-
-    except Exception:
-
-        st.info(
-            "Date column was detected, but a reliable trend could not be generated."
-        )
-
-
-# ============================================================
-# AI INSIGHTS ENGINE
-# ============================================================
-
-st.markdown("""
-<div class="section-box">
-<div class="section-title">🤖 A Marketing AI Insights</div>
-</div>
 """, unsafe_allow_html=True)
 
-insights = []
-recommendations = []
+# KPI Calculations
+total_spend = filtered_df["Spend"].sum()
+total_revenue = filtered_df["Revenue"].sum()
+total_conversions = filtered_df["Conversions"].sum()
 
+roas = (total_revenue / total_spend) if total_spend > 0 else 0
+roi = ((total_revenue - total_spend) / total_spend * 100) if total_spend > 0 else 0
+cpa = (total_spend / total_conversions) if total_conversions > 0 else 0
 
-# Revenue insights
-if revenue_col and pd.api.types.is_numeric_dtype(df[revenue_col]):
+k1, k2, k3, k4, k5 = st.columns(5)
+k1.metric("Total Spend", f"${total_spend:,.0f}")
+k2.metric("Total Revenue", f"${total_revenue:,.0f}")
+k3.metric("ROAS", f"{roas:.2f}x")
+k4.metric("ROI", f"{roi:.1f}%")
+k5.metric("CPA", f"${cpa:.2f}")
 
-    if channel_col:
+st.markdown("<br>", unsafe_allow_html=True)
 
-        rev = df.groupby(
-            channel_col
-        )[revenue_col].sum().sort_values(
-            ascending=False
+# Dashboard Tabs
+tab1, tab2, tab3 = st.tabs(["📈 Performance Overview", "📊 Channel Breakdown", "🧹 Data & Export"])
+
+with tab1:
+    daily_df = filtered_df.groupby("Date")[["Spend", "Revenue"]].sum().reset_index()
+    fig_trend = px.line(
+        daily_df, x="Date", y=["Revenue", "Spend"],
+        title="Revenue vs Spend Trend",
+        color_discrete_sequence=["#000000", "#F472B6"],
+        markers=True
+    )
+    fig_trend.update_layout(
+        plot_bgcolor="#FFFFFF",
+        paper_bgcolor="#FFFFFF",
+        font=dict(color="#000000"),
+        title_font=dict(color="#000000", size=18),
+        hovermode="x unified",
+        legend_title_text=""
+    )
+    fig_trend.update_xaxes(showgrid=False, tickfont=dict(color="#000000"))
+    fig_trend.update_yaxes(gridcolor="#E5E7EB", tickfont=dict(color="#000000"))
+    st.plotly_chart(fig_trend, width="stretch")
+
+with tab2:
+    ch_df = filtered_df.groupby("Channel").agg(
+        Spend=("Spend", "sum"),
+        Revenue=("Revenue", "sum"),
+        Conversions=("Conversions", "sum")
+    ).reset_index()
+    ch_df["ROAS"] = (ch_df["Revenue"] / ch_df["Spend"].replace(0, np.nan)).fillna(0).round(2)
+    ch_df["CPA"] = (ch_df["Spend"] / ch_df["Conversions"].replace(0, np.nan)).fillna(0).round(2)
+
+    c1, c2 = st.columns(2)
+    with c1:
+        fig_roas = px.bar(
+            ch_df, x="Channel", y="ROAS", color="Channel",
+            title="ROAS by Marketing Channel",
+            color_discrete_sequence=CHART_COLORS
         )
-
-        if len(rev) > 0:
-
-            top_channel = rev.index[0]
-            top_value = rev.iloc[0]
-
-            insights.append(
-                f"💰 The channel generating the highest total revenue "
-                f"is **{top_channel}**, with approximately "
-                f"**{money(top_value)}**."
-            )
-
-            recommendations.append(
-                f"Consider reviewing the campaigns under **{top_channel}** "
-                f"to understand which activities are contributing to its revenue."
-            )
-
-
-# Conversion insights
-if conversion_col and pd.api.types.is_numeric_dtype(
-    df[conversion_col]
-):
-
-    if channel_col:
-
-        conv = df.groupby(
-            channel_col
-        )[conversion_col].sum().sort_values(
-            ascending=False
+        fig_roas.update_layout(
+            plot_bgcolor="#FFFFFF", paper_bgcolor="#FFFFFF",
+            font=dict(color="#000000"), title_font=dict(color="#000000"),
+            showlegend=False
         )
+        st.plotly_chart(fig_roas, width="stretch")
 
-        if len(conv) > 0:
-
-            best_conversion_channel = conv.index[0]
-            best_conversion_value = conv.iloc[0]
-
-            insights.append(
-                f"🎯 **{best_conversion_channel}** has the highest "
-                f"recorded conversions, with **{number(best_conversion_value)}**."
-            )
-
-            recommendations.append(
-                f"Analyze the messaging, audience and campaign structure "
-                f"used by **{best_conversion_channel}** and compare it with other channels."
-            )
-
-
-# Cost / revenue insight
-if (
-    revenue_col
-    and cost_col
-    and pd.api.types.is_numeric_dtype(df[revenue_col])
-    and pd.api.types.is_numeric_dtype(df[cost_col])
-):
-
-    if total_cost > 0:
-
-        roi_value = (
-            (total_revenue - total_cost)
-            / total_cost
-        ) * 100
-
-        insights.append(
-            f"📊 Based on the uploaded revenue and cost fields, "
-            f"the calculated return relative to marketing cost is "
-            f"approximately **{roi_value:.2f}%**."
+    with c2:
+        fig_cpa = px.bar(
+            ch_df, x="Channel", y="CPA", color="Channel",
+            title="Cost Per Acquisition (CPA) by Channel",
+            color_discrete_sequence=CHART_COLORS
         )
-
-        if roi_value >= 0:
-
-            recommendations.append(
-                "Review which campaigns are contributing most to the "
-                "positive return and use those findings when planning future campaigns."
-            )
-
-        else:
-
-            recommendations.append(
-                "Review high-cost campaigns and compare their revenue and "
-                "conversion contribution before increasing their budget."
-            )
-
-
-# Dataset insight
-insights.append(
-    f"📁 The uploaded dataset contains **{number(total_rows)} records** "
-    f"and **{number(len(df.columns))} columns** after automatic cleaning."
-)
-
-
-# Missing-value insight
-missing_values = df.isna().sum().sum()
-
-if missing_values == 0:
-
-    insights.append(
-        "🧹 The cleaned dataset currently contains no remaining missing values."
-    )
-
-else:
-
-    insights.append(
-        f"🧹 The cleaning process identified remaining missing values: "
-        f"**{number(missing_values)}**."
-    )
-
-
-# Trend insight
-if date_col and revenue_col:
-
-    try:
-
-        temp = df.copy()
-
-        temp[date_col] = pd.to_datetime(
-            temp[date_col],
-            errors="coerce"
+        fig_cpa.update_layout(
+            plot_bgcolor="#FFFFFF", paper_bgcolor="#FFFFFF",
+            font=dict(color="#000000"), title_font=dict(color="#000000"),
+            showlegend=False
         )
+        st.plotly_chart(fig_cpa, width="stretch")
 
-        temp = temp.dropna(
-            subset=[date_col]
-        )
-
-        if len(temp) >= 2:
-
-            temp["period"] = temp[date_col].dt.date
-
-            trend = temp.groupby(
-                "period"
-            )[revenue_col].sum()
-
-            if len(trend) >= 2:
-
-                first_value = trend.iloc[0]
-                last_value = trend.iloc[-1]
-
-                if first_value != 0:
-
-                    change = (
-                        (last_value - first_value)
-                        / abs(first_value)
-                    ) * 100
-
-                    direction = (
-                        "increased"
-                        if change >= 0
-                        else "decreased"
-                    )
-
-                    insights.append(
-                        f"📈 Revenue **{direction}** by approximately "
-                        f"**{abs(change):.2f}%** between the first and last "
-                        f"available periods in the uploaded data."
-                    )
-
-    except Exception:
-        pass
-
-
-# Display insights
-for item in insights:
-
-    st.markdown(
-        f"""
-        <div style="
-            background:white;
-            padding:15px;
-            margin:8px 0;
-            border-radius:14px;
-            border-left:5px solid #9ee8ff;
-            color:#000000;
-        ">
-        {item}
-        </div>
-        """,
-        unsafe_allow_html=True
+with tab3:
+    st.markdown("<h3 style='color:#FFFFFF;'>Cleaned Enterprise Dataset</h3>", unsafe_allow_html=True)
+    st.dataframe(filtered_df, width="stretch")
+    csv_data = filtered_df.to_csv(index=False).encode("utf-8")
+    st.download_button(
+        "⬇️ Export Cleaned Report (CSV)",
+        data=csv_data,
+        file_name="enterprise_marketing_report.csv",
+        mime="text/csv"
     )
-
-
-# ============================================================
-# RECOMMENDATIONS
-# ============================================================
-
-st.markdown("### 💡 Recommendations")
-
-if len(recommendations) == 0:
-
-    recommendations.append(
-        "Upload a dataset containing revenue, channel, conversion and date fields "
-        "for deeper marketing recommendations."
-    )
-
-for recommendation in recommendations:
-
-    st.markdown(
-        f"""
-        <div style="
-            background:#fff5f9;
-            padding:15px;
-            margin:8px 0;
-            border-radius:14px;
-            border-left:5px solid #ffc1d9;
-            color:#000000;
-        ">
-        {recommendation}
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-
-# ============================================================
-# DATA QUALITY REPORT
-# ============================================================
-
-st.markdown("""
-<div class="section-box">
-<div class="section-title">🔍 Data Quality Report</div>
-</div>
-""", unsafe_allow_html=True)
-
-quality_col1, quality_col2, quality_col3 = st.columns(3)
-
-with quality_col1:
-
-    st.metric(
-        "Original Rows",
-        len(df_original)
-    )
-
-with quality_col2:
-
-    st.metric(
-        "Cleaned Rows",
-        len(df)
-    )
-
-with quality_col3:
-
-    st.metric(
-        "Columns",
-        len(df.columns)
-    )
-
-
-# ============================================================
-# COLUMN INFORMATION
-# ============================================================
-
-with st.expander("📋 View Detected Column Information"):
-
-    column_info = pd.DataFrame({
-        "Column": df.columns,
-        "Data Type": [
-            str(df[c].dtype)
-            for c in df.columns
-        ],
-        "Missing Values": [
-            int(df[c].isna().sum())
-            for c in df.columns
-        ],
-        "Unique Values": [
-            int(df[c].nunique())
-            for c in df.columns
-        ]
-    })
-
-    st.dataframe(
-        column_info,
-        use_container_width=True,
-        hide_index=True
-    )
-
-
-# ============================================================
-# FOOTER
-# ============================================================
-
-st.markdown("""
-<br>
-<div style="
-    text-align:center;
-    padding:20px;
-    color:#000000;
-    font-weight:600;
-">
-    💙 A Marketing | AI Marketing Analyst
-    <br>
-    <span style="font-size:13px;">
-    Automatic Cleaning • Revenue • Channels • Conversions • Trends
-    </span>
-</div>
-""", unsafe_allow_html=True)
