@@ -53,7 +53,7 @@ st.markdown("""
         font-weight: 500 !important;
     }
 
-    /* FIXED: Sidebar Dark Brand Box - Crisp White Text */
+    /* Sidebar Dark Brand Box - Crisp White Text */
     .sidebar-brand {
         background-color: #1F2937 !important;
         padding: 18px 16px !important;
@@ -162,41 +162,45 @@ st.markdown("""
         font-size: 26px !important;
     }
 
-    /* 5. ALL 3 TABS PERMANENTLY WHITE (NO RED, NO BLACK) */
-    [data-testid="stTabs"] [data-baseweb="tab-list"] {
-        gap: 10px !important;
-        background-color: transparent !important;
-        border-bottom: none !important;
-    }
-
-    [data-testid="stTabs"] button[data-baseweb="tab"],
-    [data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="false"],
-    [data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="true"],
-    [data-testid="stTabs"] button[data-baseweb="tab"]:hover,
-    [data-testid="stTabs"] button[data-baseweb="tab"]:focus {
+    /* 5. Custom Tab Buttons - 100% Pure White & Black Text (No Red/Black) */
+    .stButton > button,
+    .stButton > button:hover,
+    .stButton > button:focus,
+    .stButton > button:active {
         background-color: #FFFFFF !important;
         color: #000000 !important;
-        border: 2px solid #FFFFFF !important;
-        border-radius: 10px 10px 0 0 !important;
-        padding: 10px 22px !important;
-        opacity: 1 !important;
-        box-shadow: none !important;
+        border: 2px solid #E2E8F0 !important;
+        border-radius: 10px !important;
+        font-weight: 700 !important;
+        padding: 0.6rem 1rem !important;
     }
-
-    /* Force text inside all 3 tabs to stay Black (No red text on click/hover) */
-    [data-testid="stTabs"] button[data-baseweb="tab"] *,
-    [data-testid="stTabs"] button[data-baseweb="tab"]:hover *,
-    [data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="true"] * {
+    .stButton > button p {
         color: #000000 !important;
         font-weight: 700 !important;
     }
 
-    /* Hide Streamlit's default red underline bar */
-    [data-testid="stTabs"] [data-baseweb="tab-highlight"] {
-        background-color: #93C5FD !important;
+    /* Download Button */
+    .stDownloadButton > button {
+        background-color: #F9A8D4 !important;
+        color: #000000 !important;
+        border: none !important;
+        border-radius: 8px !important;
+        font-weight: 700 !important;
+        padding: 0.5rem 1.2rem !important;
     }
-    [data-testid="stTabs"] [data-baseweb="tab-border"] {
-        display: none !important;
+    .stDownloadButton > button:hover {
+        background-color: #93C5FD !important;
+        color: #000000 !important;
+    }
+
+    /* Info Box */
+    .info-box {
+        background-color: #FFFFFF;
+        color: #000000;
+        padding: 20px;
+        border-radius: 12px;
+        border-left: 6px solid #93C5FD;
+        font-weight: 500;
     }
     </style>
 """, unsafe_allow_html=True)
@@ -223,14 +227,47 @@ def load_sample_data():
                 "Conversions": conversions
             })
     return pd.DataFrame(rows)
-
 def clean_and_validate_data(df: pd.DataFrame):
     initial_rows = len(df)
     df = df.copy()
     df.columns = [c.strip() for c in df.columns]
+
+    # Auto-map common column name variations (preventing duplicate target names)
+    mapping_rules = {
+        "Date": ["date", "day", "timestamp", "campaign date", "created at"],
+        "Channel": ["channel", "platform", "source", "medium", "campaign"],
+        "Spend": ["spend", "ad spend", "adspend", "cost", "amount spent", "budget", "expense"],
+        "Revenue": ["revenue", "total revenue", "sales", "income", "return", "value"],
+        "Conversions": ["conversions", "conversion", "orders", "purchases", "leads", "clicks"]
+    }
+
+    col_map = {}
+    used_targets = set()
+    for target, aliases in mapping_rules.items():
+        if target in df.columns:
+            used_targets.add(target)
+            continue
+        for alias in aliases:
+            for c in df.columns:
+                if c not in col_map and c.lower().replace("_", " ").strip() == alias:
+                    col_map[c] = target
+                    used_targets.add(target)
+                    break
+            if target in used_targets:
+                break
+
+    df.rename(columns=col_map, inplace=True)
+    # Remove any accidental duplicate columns
+    df = df.loc[:, ~df.columns.duplicated()]
+
+    # If Date is still missing, auto-generate dates so analysis still works
+    if "Date" not in df.columns:
+        df["Date"] = pd.date_range(end=datetime.today().date(), periods=len(df))
+
     required_cols = {"Date", "Channel", "Spend", "Revenue", "Conversions"}
-    if not required_cols.issubset(set(df.columns)):
-        return None, f"Missing required columns: {required_cols - set(df.columns)}"
+    missing = required_cols - set(df.columns)
+    if missing:
+        return None, f"Missing columns: {missing} | Your CSV columns: {list(df.columns)}"
 
     df["Date"] = pd.to_datetime(df["Date"], errors="coerce").dt.normalize()
     df.dropna(subset=["Date", "Channel"], inplace=True)
@@ -366,10 +403,24 @@ k5.metric("CPA", f"${cpa:.2f}")
 
 st.markdown("<br>", unsafe_allow_html=True)
 
-# Dashboard Tabs
-tab1, tab2, tab3 = st.tabs(["📈 Performance Overview", "📊 Channel Breakdown", "🧹 Data & Export"])
+# Dashboard Custom White Tabs
+if "active_tab" not in st.session_state:
+    st.session_state.active_tab = "Performance Overview"
 
-with tab1:
+t1, t2, t3 = st.columns(3)
+with t1:
+    if st.button("📈 Performance Overview", width="stretch"):
+        st.session_state.active_tab = "Performance Overview"
+with t2:
+    if st.button("📊 Channel Breakdown", width="stretch"):
+        st.session_state.active_tab = "Channel Breakdown"
+with t3:
+    if st.button("🧹 Data & Export", width="stretch"):
+        st.session_state.active_tab = "Data & Export"
+
+st.markdown("<br>", unsafe_allow_html=True)
+
+if st.session_state.active_tab == "Performance Overview":
     daily_df = filtered_df.groupby("Date")[["Spend", "Revenue"]].sum().reset_index()
     fig_trend = px.line(
         daily_df, x="Date", y=["Revenue", "Spend"],
@@ -389,7 +440,7 @@ with tab1:
     fig_trend.update_yaxes(gridcolor="#E5E7EB", tickfont=dict(color="#000000"))
     st.plotly_chart(fig_trend, width="stretch")
 
-with tab2:
+elif st.session_state.active_tab == "Channel Breakdown":
     ch_df = filtered_df.groupby("Channel").agg(
         Spend=("Spend", "sum"),
         Revenue=("Revenue", "sum"),
@@ -425,7 +476,7 @@ with tab2:
         )
         st.plotly_chart(fig_cpa, width="stretch")
 
-with tab3:
+elif st.session_state.active_tab == "Data & Export":
     st.markdown("<h3 style='color:#FFFFFF;'>Cleaned Enterprise Dataset</h3>", unsafe_allow_html=True)
     st.dataframe(filtered_df, width="stretch")
     csv_data = filtered_df.to_csv(index=False).encode("utf-8")
